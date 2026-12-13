@@ -1,5 +1,7 @@
 package com.debateseason_backend_v1.domain.article.controller;
 
+import com.debateseason_backend_v1.domain.article.entity.ArticleStatus;
+
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -21,6 +23,7 @@ import com.debateseason_backend_v1.domain.article.service.ArticleAdminService;
 import com.debateseason_backend_v1.security.service.Actor;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -60,6 +63,18 @@ public class ArticleAdminController {
 
 		return ApiResult.success("아티클 연결을 바꿨습니다.",
 			articleAdminService.replaceLinks(articleId, request, Actor.of(authentication)));
+	}
+
+	@Operation(summary = "아티클 관리 목록", description = "상태·판별, 적재 최신순(id 내림차순). 검수 대기(REVIEW) 확인용. "
+		+ "본문 없이 키·제목·연결만. size 기본 20·최대 100, 다음 페이지는 nextCursor.")
+	@GetMapping("/list")
+	public ApiResult<ArticleAdminResponse.ListPage> list(
+		@Parameter(description = "상태 (기본 REVIEW)") @RequestParam(defaultValue = "REVIEW") ArticleStatus status,
+		@Parameter(description = "판 (기본 toronchul)") @RequestParam(defaultValue = "toronchul") String edition,
+		@Parameter(description = "이전 응답의 nextCursor") @RequestParam(required = false) String cursor,
+		@Parameter(description = "페이지 크기 (기본 20, 최대 100)") @RequestParam(required = false) Integer size) {
+
+		return ApiResult.success("아티클 목록", articleAdminService.list(status, edition, cursor, size));
 	}
 
 	@Operation(summary = "아티클 확인 (articleKey)", description = "적재 확인용.")

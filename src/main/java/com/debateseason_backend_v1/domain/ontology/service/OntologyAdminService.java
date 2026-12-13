@@ -3,6 +3,7 @@ package com.debateseason_backend_v1.domain.ontology.service;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -25,12 +26,14 @@ import com.debateseason_backend_v1.domain.ontology.entity.IssueNewsEvent;
 import com.debateseason_backend_v1.domain.ontology.entity.NewsEvent;
 import com.debateseason_backend_v1.domain.ontology.entity.NewsEventMedia;
 import com.debateseason_backend_v1.domain.ontology.model.request.DebateTopicCreateRequest;
+import com.debateseason_backend_v1.domain.ontology.model.request.EventAttachRequest;
 import com.debateseason_backend_v1.domain.ontology.model.request.EventLinkRequest;
 import com.debateseason_backend_v1.domain.ontology.model.request.EventUnlinkRequest;
 import com.debateseason_backend_v1.domain.ontology.model.request.IssueCreateRequest;
 import com.debateseason_backend_v1.domain.ontology.model.request.IssueRenameRequest;
 import com.debateseason_backend_v1.domain.ontology.model.request.TopicStatusChangeRequest;
 import com.debateseason_backend_v1.domain.ontology.model.response.DebateTopicCreateResponse;
+import com.debateseason_backend_v1.domain.ontology.model.response.EventAttachResponse;
 import com.debateseason_backend_v1.domain.ontology.model.response.EventLinkResponse;
 import com.debateseason_backend_v1.domain.ontology.model.response.EventUnlinkResponse;
 import com.debateseason_backend_v1.domain.ontology.model.response.IssueCreateResponse;
@@ -222,7 +225,7 @@ public class OntologyAdminService {
 				.name(item.name())
 				.majorCategory(item.major())
 				.middleCategory(item.middle())
-				.createdAt(now)
+				.createdAt(item.createdAt() != null ? item.createdAt() : now)
 				.build();
 			event.setWhen(item.date(), item.occurredAt());
 			event = newsEventRepository.save(event);
@@ -246,6 +249,63 @@ public class OntologyAdminService {
 			request.reason(), request.proposalId(), decidedBy, request.approver());
 		timeline.recordVersion(issueId, log.getId());
 		return new EventLinkResponse(eventIds, true);
+	}
+
+	/**
+	 * 이미 있는 사건을 이 이슈에도 연결한다 (사건 공유). 한 사건이 여러 이슈의 타임라인에 함께 오른다.
+	 * 없는 사건이 하나라도 있으면 404, 병합으로 흡수된 사건이면 409 이고 아무것도 저장하지 않는다.
+	 * 이미 연결된 사건은 건너뛴다. 롤백은 DELETE /admin/issue/{id}/events (연결만 끊는다).
+	 */
+	@Transactional
+	public EventAttachResponse attachEvents(Long issueId, EventAttachRequest request, String decidedBy) {
+		Optional<AdminChangeLog> done = changeLogRepository.findByProposalIdAndAction(request.proposalId(), Action.EVENT_ATTACH);
+		if (done.isPresent()) {
+			JsonNode after = changeLog.read(done.get().getAfterValue());
+			return new EventAttachResponse(longs(after.path("eventIds")), longs(after.path("alreadyLinkedEventIds")), false);
+		}
+		findIssue(issueId);
+		List<Long> requested = new ArrayList<>(new LinkedHashSet<>(request.eventIds()));
+		Map<Long, NewsEvent> events = new LinkedHashMap<>();
+		newsEventRepository.findAllById(requested).forEach(e -> events.put(e.getId(), e));
+		List<Long> missing = requested.stream().filter(id -> !events.containsKey(id)).toList();
+		if (!missing.isEmpty()) {
+			throw new CustomException(ErrorCode.NOT_FOUND_EVENT, "존재하지 않는 사건 id: " + missing);
+		}
+		List<Long> merged = requested.stream().filter(id -> events.get(id).getMergedInto() != null).toList();
+		if (!merged.isEmpty()) {
+			throw new CustomException(ErrorCode.EVENT_ALREADY_MERGED, "병합으로 흡수된 사건 id: " + merged);
+		}
+		Set<Long> linked = new LinkedHashSet<>();
+		issueNewsEventRepository.findByIssueIdAndEventIdIn(issueId, requested).forEach(l -> linked.add(l.getEventId()));
+		LocalDateTime now = LocalDateTime.now();
+		List<Long> attached = new ArrayList<>();
+		for (Long eventId : requested) {
+			if (linked.contains(eventId)) {
+				continue;
+			}
+			issueNewsEventRepository.save(IssueNewsEvent.builder()
+				.issueId(issueId)
+				.eventId(eventId)
+				.approvedBy(request.approver())
+				.createdAt(now)
+				.build());
+			attached.add(eventId);
+		}
+		Map<String, Object> after = new LinkedHashMap<>();
+		after.put("eventIds", attached);
+		after.put("alreadyLinkedEventIds", new ArrayList<>(linked));
+		AdminChangeLog log = changeLog.record(Action.EVENT_ATTACH, ISSUE, issueId, null, after,
+			request.reason(), request.proposalId(), decidedBy, request.approver());
+		if (!attached.isEmpty()) {
+			timeline.recordVersion(issueId, log.getId());
+		}
+		return new EventAttachResponse(attached, new ArrayList<>(linked), true);
+	}
+
+	private static List<Long> longs(JsonNode array) {
+		List<Long> result = new ArrayList<>();
+		array.forEach(n -> result.add(n.asLong()));
+		return result;
 	}
 
 	@Transactional

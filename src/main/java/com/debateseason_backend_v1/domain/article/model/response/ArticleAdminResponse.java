@@ -47,4 +47,18 @@ public final class ArticleAdminResponse {
 		List<Long> newsEventIds, List<Long> issueIds, int sourceCount,
 		@Schema(description = "연관 키워드 (색인과 같은 값)") List<String> keywords) {
 	}
+
+	@Schema(description = "관리 목록 항목")
+	public record ListItem(Long articleId, String articleKey, String edition, ArticleStatus status, String headline,
+		@JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss", timezone = "Asia/Seoul")
+		LocalDateTime createdAt,
+		@JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss", timezone = "Asia/Seoul")
+		LocalDateTime datePublished,
+		List<Long> newsEventIds, List<Long> issueIds) {
+	}
+
+	@Schema(description = "관리 목록 페이지")
+	public record ListPage(List<ListItem> items,
+		@Schema(description = "다음 페이지 커서. 마지막이면 null", nullable = true) String nextCursor) {
+	}
 }

@@ -41,7 +41,7 @@ import lombok.RequiredArgsConstructor;
 /**
  * 토론철 아티클·사건 타임라인 공개 조회 (웹 v1.1.0, 익명).
  *
- * <p>노출 규칙: 아티클은 PUBLISHED + toronchul 판만. 이슈는 ARCHIVED 를 뺀다(DORMANT 는 노출).
+ * <p>노출 규칙: 아티클은 PUBLISHED + toronchul 판만. 이슈는 공개 전(DRAFT)·보관(ARCHIVED)을 뺀다(DORMANT 는 노출).
  * 병합된 사건(merged_into)은 따로 내지 않고 흡수한 사건으로 보인다 — 아티클 연결이 끊기지 않게.
  * 고객사(티머니) B2B 조회와 경로를 섞지 않는다(크롤러 트래픽이 미터링에 섞인다).
  */
@@ -154,7 +154,7 @@ public class ArticlePublicService {
 	@Transactional(readOnly = true)
 	public ArticlePublicResponse.Timeline timeline(Long issueId, String cursor, Integer size) {
 		IssueEntity issue = issueJpaRepository.findById(issueId)
-			.filter(i -> i.getStatus() != IssueStatus.ARCHIVED)
+			.filter(ArticlePublicService::isOpenIssue)
 			.orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND_ISSUE));
 
 		List<Long> eventIds = issueNewsEventRepository.findByIssueId(issue.getId()).stream().map(IssueNewsEvent::getEventId).toList();
@@ -249,9 +249,14 @@ public class ArticlePublicService {
 			return List.of();
 		}
 		return issueJpaRepository.findAllById(issueIds).stream()
-			.filter(i -> i.getStatus() != IssueStatus.ARCHIVED)
+			.filter(ArticlePublicService::isOpenIssue)
 			.map(IssueEntity::getId)
 			.toList();
+	}
+
+	/** 공개 응답에 낼 수 있는 이슈. 공개 전(DRAFT)은 id 를 알아도 사건 이름이 나가면 안 된다. */
+	private static boolean isOpenIssue(IssueEntity issue) {
+		return issue.getStatus() != IssueStatus.ARCHIVED && issue.getStatus() != IssueStatus.DRAFT;
 	}
 
 	private List<String> paragraphs(String body) {

@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.debateseason_backend_v1.common.response.ApiResult;
 import com.debateseason_backend_v1.domain.ontology.model.request.DebateTopicCreateRequest;
+import com.debateseason_backend_v1.domain.ontology.model.request.EventAttachRequest;
 import com.debateseason_backend_v1.domain.ontology.model.request.EventLinkRequest;
 import com.debateseason_backend_v1.domain.ontology.model.request.EventMergeRequest;
 import com.debateseason_backend_v1.domain.ontology.model.request.EventUnlinkRequest;
@@ -24,6 +25,7 @@ import com.debateseason_backend_v1.domain.ontology.model.request.RevertRequest;
 import com.debateseason_backend_v1.domain.ontology.model.request.TopicStatusChangeRequest;
 import com.debateseason_backend_v1.domain.ontology.model.response.ChangeLogResponse;
 import com.debateseason_backend_v1.domain.ontology.model.response.DebateTopicCreateResponse;
+import com.debateseason_backend_v1.domain.ontology.model.response.EventAttachResponse;
 import com.debateseason_backend_v1.domain.ontology.model.response.EventLinkResponse;
 import com.debateseason_backend_v1.domain.ontology.model.response.EventUnlinkResponse;
 import com.debateseason_backend_v1.domain.ontology.model.response.IssueCreateResponse;
@@ -110,6 +112,17 @@ public class OntologyAdminController {
 
 		return ApiResult.success("사건을 연결했습니다.",
 			ontologyAdminService.linkEvents(issueId, request, Actor.of(authentication)));
+	}
+
+	@Operation(summary = "사건 공유 (기존 사건을 이 이슈에도 연결)", description = "사건을 새로 만들지 않고 연결만 합니다. "
+		+ "이미 연결된 사건은 건너뜁니다. 없는 사건은 404, 병합으로 흡수된 사건은 409 EVENT_ALREADY_MERGED 이고 아무것도 저장하지 않습니다. "
+		+ "같은 proposalId 재호출은 처음 결과. 롤백은 DELETE /api/v1/admin/issue/{issueId}/events (attachedEventIds).")
+	@PostMapping("/api/v1/admin/issue/{issueId}/events/attach")
+	public ApiResult<EventAttachResponse> attachEvents(
+		@PathVariable Long issueId, @Valid @RequestBody EventAttachRequest request, Authentication authentication) {
+
+		return ApiResult.success("사건을 연결했습니다.",
+			ontologyAdminService.attachEvents(issueId, request, Actor.of(authentication)));
 	}
 
 	@Operation(summary = "사건 연결 해제", description = "사건 추가의 롤백입니다. 연결만 끊고 사건 행은 남깁니다.")

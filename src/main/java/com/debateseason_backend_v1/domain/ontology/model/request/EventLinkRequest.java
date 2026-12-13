@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.PastOrPresent;
 import jakarta.validation.constraints.Size;
 
 @Schema(description = "사건 추가 — 사건을 만들고 이슈에 연결한다")
@@ -53,7 +54,11 @@ public record EventLinkRequest(
 
 		@Schema(description = "근거 기사 media.id 목록")
 		@Size(max = 100)
-		List<Long> mediaIds
+		List<Long> mediaIds,
+		@Schema(description = "토론철 등록 시각 (KST, ISO). 데이터 쪽 최초 발견 시각. 비우면 지금. "
+			+ "웹 홈 '사건 발생!' 이 이 값 순이라, 옛 사건을 다시 넣을 때 채운다. 미래 시각은 400", example = "2026-10-17T22:00:00")
+		@PastOrPresent(message = "createdAt 은 미래일 수 없습니다.")
+		LocalDateTime createdAt
 	) {
 	}
 }

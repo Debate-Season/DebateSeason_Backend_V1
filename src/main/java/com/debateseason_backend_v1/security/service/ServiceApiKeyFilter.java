@@ -64,6 +64,7 @@ public class ServiceApiKeyFilter extends OncePerRequestFilter {
 		new Route(HttpMethod.POST, "/api/v1/admin/issue/*/debate-topic"),
 		new Route(HttpMethod.POST, "/api/v1/admin/issue/*/events"),
 		new Route(HttpMethod.DELETE, "/api/v1/admin/issue/*/events"),
+		new Route(HttpMethod.POST, "/api/v1/admin/issue/*/events/attach"),
 		new Route(HttpMethod.PATCH, "/api/v1/admin/room/*/status"),
 		new Route(HttpMethod.PATCH, "/api/v1/admin/event/*"),
 		new Route(HttpMethod.POST, "/api/v1/admin/issue/*/events/merge"),
@@ -80,7 +81,8 @@ public class ServiceApiKeyFilter extends OncePerRequestFilter {
 		new Route(HttpMethod.PATCH, "/api/v1/admin/article/*/status"),
 		new Route(HttpMethod.PATCH, "/api/v1/admin/article/*"),
 		new Route(HttpMethod.PUT, "/api/v1/admin/article/*/links"),
-		new Route(HttpMethod.GET, "/api/v1/admin/article")
+		new Route(HttpMethod.GET, "/api/v1/admin/article"),
+		new Route(HttpMethod.GET, "/api/v1/admin/article/list")
 	);
 
 	private static final String ADMIN_PATHS = "/api/v1/admin/**";

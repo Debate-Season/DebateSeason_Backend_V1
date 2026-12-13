@@ -24,4 +24,7 @@ public interface NewsEventRepository extends JpaRepository<NewsEvent, Long> {
 	@Query(value = "SELECT ine.event_id, ine.issue_id FROM issue_news_event ine JOIN issue i ON i.issue_id = ine.issue_id"
 		+ " WHERE ine.event_id IN (:eventIds) AND" + IssueVisibility.LISTED_I + "ORDER BY ine.issue_id", nativeQuery = true)
 	List<Object[]> findListedIssuePairs(@Param("eventIds") Collection<Long> eventIds);
+
+	// 병합으로 이 사건들에 흡수된 사건 (한 단계)
+	List<NewsEvent> findByMergedIntoIn(Collection<Long> eventIds);
 }

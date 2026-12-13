@@ -64,7 +64,18 @@ public final class ArticlePublicResponse {
 		@Schema(description = "최초 발생 시각 (Asia/Seoul), 모르면 null. 같은 날 사건은 이 시각순", example = "2026-10-16T21:30:00", nullable = true)
 		@JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss", timezone = "Asia/Seoul")
 		LocalDateTime occurredAt,
-		@Schema(description = "이 사건의 게시 아티클, 최신 발행순") List<ArticleCard> articles
+		@Schema(description = "이 사건의 게시 아티클, 최신 발행순") List<ArticleCard> articles,
+		@Schema(description = "이 사건의 전개(후속 소식), 날짜 오름차순(날짜 없는 것은 뒤). 없으면 빈 배열") List<DevelopmentCard> developments
+	) {
+	}
+
+	@Schema(name = "DevelopmentCard", description = "사건 아래 전개 1건")
+	public record DevelopmentCard(
+		Long developmentId,
+		@Schema(description = "전개 날짜, 모르면 null", example = "2026-11-18", nullable = true)
+		@JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd") LocalDate date,
+		@Schema(description = "한 문장") String text,
+		@Schema(description = "근거 기사 수. 목록은 GET /api/v1/issue/media") int mediaCount
 	) {
 	}
 
@@ -112,6 +123,48 @@ public final class ArticlePublicResponse {
 		LocalDateTime createdAt,
 		@Schema(description = "이 사건이 붙은 목록 노출 이슈 (1개 이상)") List<Long> issueIds,
 		@Schema(description = "대표 아티클 — 게시된 것 중 최신 1건, 없으면 null", nullable = true) ArticleCard article
+	) {
+	}
+
+	@Schema(name = "IssueMedia", description = "이슈의 관련 미디어 묶음: 사건별 사건 보도 + 전개별 미디어, 미디어별 역색인")
+	public record IssueMedia(
+		Long issueId,
+		@Schema(description = "사건, 타임라인과 같은 순서(발생일 내림차순)") List<EventMedia> events,
+		@Schema(description = "이 이슈에 걸린 미디어 전체, 수집 최신순. 표시 개수는 프론트가 정한다") List<MediaItem> media
+	) {
+	}
+
+	@Schema(name = "IssueMediaEvent", description = "사건 1개의 미디어")
+	public record EventMedia(
+		Long eventId,
+		String name,
+		@JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd") LocalDate date,
+		@Schema(description = "사건 보도 media id (병합으로 흡수된 사건의 보도 포함)") List<Long> mediaIds,
+		@Schema(description = "전개별 미디어, 날짜 오름차순") List<DevelopmentMedia> developments
+	) {
+	}
+
+	@Schema(name = "IssueMediaDevelopment", description = "전개 1건의 미디어")
+	public record DevelopmentMedia(
+		Long developmentId,
+		@JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd") LocalDate date,
+		String text,
+		List<Long> mediaIds
+	) {
+	}
+
+	@Schema(name = "IssueMediaItem", description = "미디어 1건 + 역색인(어느 사건·전개에 걸렸는지)")
+	public record MediaItem(
+		Long mediaId,
+		String title,
+		String url,
+		@Schema(description = "썸네일 이미지 URL", nullable = true) String thumbnail,
+		@Schema(description = "언론사·채널", nullable = true) String press,
+		@Schema(description = "news / community / youtube", nullable = true) String type,
+		@JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss", timezone = "Asia/Seoul")
+		LocalDateTime collectedAt,
+		@Schema(description = "이 미디어를 사건 보도로 둔 사건 id") List<Long> eventIds,
+		@Schema(description = "이 미디어를 근거로 둔 전개 id") List<Long> developmentIds
 	) {
 	}
 }

@@ -41,6 +41,10 @@ public class AdminChangeLog {
 		EVENT_UNLINK,
 		EVENT_UPDATE,
 		EVENT_MERGE,
+		// 사건의 전개(후속 소식)
+		DEVELOPMENT_ADD,
+		DEVELOPMENT_UPDATE,
+		DEVELOPMENT_DELETE,
 		ISSUE_LAUNCH,
 		ARTICLE_UPSERT,
 		ARTICLE_STATUS,
@@ -59,7 +63,7 @@ public class AdminChangeLog {
 	@Column(name = "action", nullable = false, length = 32)
 	private Action action;
 
-	// ISSUE / CHAT_ROOM / NEWS_EVENT / CHANGE_LOG / ARTICLE
+	// ISSUE / CHAT_ROOM / NEWS_EVENT / CHANGE_LOG / ARTICLE / DEVELOPMENT
 	@Column(name = "entity_type", nullable = false, length = 32)
 	private String entityType;
 

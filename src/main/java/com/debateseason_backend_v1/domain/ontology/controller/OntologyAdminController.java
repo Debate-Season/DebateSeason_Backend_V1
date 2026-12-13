@@ -13,6 +13,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.debateseason_backend_v1.common.response.ApiResult;
 import com.debateseason_backend_v1.domain.ontology.model.request.DebateTopicCreateRequest;
+import com.debateseason_backend_v1.domain.ontology.model.request.DevelopmentAddRequest;
+import com.debateseason_backend_v1.domain.ontology.model.request.DevelopmentDeleteRequest;
+import com.debateseason_backend_v1.domain.ontology.model.request.DevelopmentUpdateRequest;
 import com.debateseason_backend_v1.domain.ontology.model.request.EventAttachRequest;
 import com.debateseason_backend_v1.domain.ontology.model.request.EventLinkRequest;
 import com.debateseason_backend_v1.domain.ontology.model.request.EventMergeRequest;
@@ -25,6 +28,7 @@ import com.debateseason_backend_v1.domain.ontology.model.request.RevertRequest;
 import com.debateseason_backend_v1.domain.ontology.model.request.TopicStatusChangeRequest;
 import com.debateseason_backend_v1.domain.ontology.model.response.ChangeLogResponse;
 import com.debateseason_backend_v1.domain.ontology.model.response.DebateTopicCreateResponse;
+import com.debateseason_backend_v1.domain.ontology.model.response.DevelopmentAddResponse;
 import com.debateseason_backend_v1.domain.ontology.model.response.EventAttachResponse;
 import com.debateseason_backend_v1.domain.ontology.model.response.EventLinkResponse;
 import com.debateseason_backend_v1.domain.ontology.model.response.EventUnlinkResponse;
@@ -34,6 +38,7 @@ import com.debateseason_backend_v1.domain.ontology.model.response.IssueRenameRes
 import com.debateseason_backend_v1.domain.ontology.model.response.RevertResponse;
 import com.debateseason_backend_v1.domain.ontology.model.response.TimelineVersionResponse;
 import com.debateseason_backend_v1.domain.ontology.model.response.TopicStatusChangeResponse;
+import com.debateseason_backend_v1.domain.ontology.service.DevelopmentService;
 import com.debateseason_backend_v1.domain.ontology.service.EventTimelineService;
 import com.debateseason_backend_v1.domain.ontology.service.IssueLaunchService;
 import com.debateseason_backend_v1.domain.ontology.service.OntologyAdminService;
@@ -65,6 +70,7 @@ import lombok.RequiredArgsConstructor;
 public class OntologyAdminController {
 
 	private final OntologyAdminService ontologyAdminService;
+	private final DevelopmentService developmentService;
 	private final EventTimelineService eventTimelineService;
 	private final IssueLaunchService issueLaunchService;
 
@@ -150,6 +156,32 @@ public class OntologyAdminController {
 		@PathVariable Long issueId, @Valid @RequestBody EventMergeRequest request, Authentication authentication) {
 
 		return ApiResult.success("사건을 병합했습니다.", eventTimelineService.mergeEvents(issueId, request, Actor.of(authentication)));
+	}
+
+	@Operation(summary = "전개 추가", description = "사건 아래 후속 소식(날짜 + 한 문장 + 근거 기사)을 붙입니다. 한 번에 50건. "
+		+ "흡수된 사건은 409 EVENT_ALREADY_MERGED, 없는 media 는 404 이고 아무것도 저장하지 않습니다. 같은 proposalId 재호출은 처음 결과.")
+	@PostMapping("/api/v1/admin/event/{eventId}/developments")
+	public ApiResult<DevelopmentAddResponse> addDevelopments(
+		@PathVariable Long eventId, @Valid @RequestBody DevelopmentAddRequest request, Authentication authentication) {
+
+		return ApiResult.success("전개를 추가했습니다.", developmentService.add(eventId, request, Actor.of(authentication)));
+	}
+
+	@Operation(summary = "전개 수정", description = "보낸 필드만 바꿉니다. addMediaIds 는 덧붙이고(중복 무시) removeMediaIds 는 뺍니다. 바뀐 게 없으면 changeLogId=null.")
+	@PatchMapping("/api/v1/admin/development/{developmentId}")
+	public ApiResult<ChangeLogResponse> updateDevelopment(
+		@PathVariable Long developmentId, @Valid @RequestBody DevelopmentUpdateRequest request, Authentication authentication) {
+
+		return ApiResult.success("전개를 수정했습니다.", developmentService.update(developmentId, request, Actor.of(authentication)));
+	}
+
+	@Operation(summary = "전개 삭제", description = "전개와 근거 기사 연결을 지웁니다. 지운 내용은 변경 이력 before 에 남습니다.")
+	@DeleteMapping("/api/v1/admin/development/{developmentId}")
+	public ApiResult<ChangeLogResponse> deleteDevelopment(
+		@PathVariable Long developmentId, @Valid @RequestBody(required = false) DevelopmentDeleteRequest request,
+		Authentication authentication) {
+
+		return ApiResult.success("전개를 삭제했습니다.", developmentService.delete(developmentId, request, Actor.of(authentication)));
 	}
 
 	@Operation(summary = "변경 되돌리기", description = "사건 수정·병합만 되돌립니다. 그 뒤 같은 대상이 또 바뀌었으면 409. "

@@ -40,7 +40,7 @@ public class ArticleController {
 	}
 
 	@Operation(summary = "이슈 사건 타임라인", description = "이슈에 연결된 사건, 발생일 내림차순(날짜 없는 사건은 뒤). 병합된 사건은 빠지고 "
-		+ "그 아티클은 흡수한 사건 밑에 보입니다. 사건마다 게시 아티클 카드(최신 발행순). 공개 전(DRAFT)·보관(ARCHIVED) 이슈는 404.")
+		+ "그 아티클은 흡수한 사건 밑에 보입니다. 사건마다 게시 아티클 카드(최신 발행순)와 전개(날짜순). 공개 전(DRAFT)·보관(ARCHIVED) 이슈는 404.")
 	@GetMapping("/api/v1/issue/events")
 	public ApiResult<ArticlePublicResponse.Timeline> timeline(
 		@RequestParam(name = "issue-id") Long issueId,
@@ -48,6 +48,14 @@ public class ArticleController {
 		@Parameter(description = "페이지 크기 (기본 20, 최대 100)") @RequestParam(required = false) Integer size) {
 
 		return ApiResult.success("이슈 사건 타임라인", articlePublicService.timeline(issueId, cursor, size));
+	}
+
+	@Operation(summary = "이슈 관련 미디어", description = "사건별 사건 보도 + 전개별 미디어 전체, 미디어별 역색인(eventIds·developmentIds). "
+		+ "사건 순서는 타임라인과 같습니다. 표시 개수는 프론트가 정합니다. 공개 전(DRAFT)·보관(ARCHIVED) 이슈는 404.")
+	@GetMapping("/api/v1/issue/media")
+	public ApiResult<ArticlePublicResponse.IssueMedia> issueMedia(@RequestParam(name = "issue-id") Long issueId) {
+
+		return ApiResult.success("이슈 관련 미디어", articlePublicService.issueMedia(issueId));
 	}
 
 	@Operation(summary = "최근 사건", description = "목록에 나오는 이슈에 걸린 사건, 토론철 등록 시각(createdAt) 내림차순. "

@@ -11,5 +11,7 @@ public interface NewsEventMediaRepository extends JpaRepository<NewsEventMedia, 
 
 	List<NewsEventMedia> findByEventId(Long eventId);
 
+	List<NewsEventMedia> findByEventIdIn(Collection<Long> eventIds);
+
 	List<NewsEventMedia> findByEventIdAndMediaIdIn(Long eventId, Collection<Long> mediaIds);
 }

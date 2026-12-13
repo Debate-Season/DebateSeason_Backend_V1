@@ -102,6 +102,7 @@ public enum ErrorCode implements CodeInterface {
 	NOT_FOUND_ISSUE(404, HttpStatus.NOT_FOUND, "주어진 id값에 해당하는 이슈방을 찾을 수 없습니다."),
 	NOT_FOUND_CHATROOM(404, HttpStatus.NOT_FOUND, "주어진 chatroomId로 해당하는 채팅방을 찾을 수 없습니다."),
 	NOT_FOUND_EVENT(404, HttpStatus.NOT_FOUND, "사건을 찾을 수 없습니다."),
+	NOT_FOUND_DEVELOPMENT(404, HttpStatus.NOT_FOUND, "전개를 찾을 수 없습니다."),
 	NOT_FOUND_ARTICLE(404, HttpStatus.NOT_FOUND, "아티클을 찾을 수 없습니다."),
 	NOT_FOUND_NEWS(404, HttpStatus.NOT_FOUND, "뉴스를 찾을 수 없습니다."),
 	ARTICLE_ALREADY_PUBLISHED(409, HttpStatus.CONFLICT, "이미 게시된 적이 있는 아티클은 다시 적재할 수 없습니다."),

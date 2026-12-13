@@ -30,8 +30,16 @@ import com.debateseason_backend_v1.domain.issue.infrastructure.entity.IssueEntit
 import com.debateseason_backend_v1.domain.issue.infrastructure.repository.IssueJpaRepository;
 import com.debateseason_backend_v1.domain.issue.model.IssueStatus;
 import com.debateseason_backend_v1.domain.ontology.entity.IssueNewsEvent;
+import com.debateseason_backend_v1.domain.media.infrastructure.entity.MediaEntity;
+import com.debateseason_backend_v1.domain.media.infrastructure.repository.MediaJpaRepository;
 import com.debateseason_backend_v1.domain.ontology.entity.NewsEvent;
+import com.debateseason_backend_v1.domain.ontology.entity.NewsEventDevelopment;
+import com.debateseason_backend_v1.domain.ontology.entity.NewsEventDevelopmentMedia;
+import com.debateseason_backend_v1.domain.ontology.entity.NewsEventMedia;
 import com.debateseason_backend_v1.domain.ontology.repository.IssueNewsEventRepository;
+import com.debateseason_backend_v1.domain.ontology.repository.NewsEventDevelopmentMediaRepository;
+import com.debateseason_backend_v1.domain.ontology.repository.NewsEventDevelopmentRepository;
+import com.debateseason_backend_v1.domain.ontology.repository.NewsEventMediaRepository;
 import com.debateseason_backend_v1.domain.ontology.repository.NewsEventRepository;
 import com.debateseason_backend_v1.domain.ontology.service.ChangeLogWriter;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -56,6 +64,10 @@ public class ArticlePublicService {
 	private final ToronchulArticleEventRepository eventLinkRepository;
 	private final ToronchulArticleIssueRepository issueLinkRepository;
 	private final NewsEventRepository newsEventRepository;
+	private final NewsEventMediaRepository newsEventMediaRepository;
+	private final NewsEventDevelopmentRepository developmentRepository;
+	private final NewsEventDevelopmentMediaRepository developmentMediaRepository;
+	private final MediaJpaRepository mediaJpaRepository;
 	private final IssueNewsEventRepository issueNewsEventRepository;
 	private final IssueJpaRepository issueJpaRepository;
 	private final ChangeLogWriter json;
@@ -176,14 +188,113 @@ public class ArticlePublicService {
 		List<NewsEvent> page = events.subList(start, Math.min(events.size(), start + limit));
 		String next = start + limit < events.size() ? cursorOf(page.get(page.size() - 1)) : null;
 
-		Map<Long, List<ArticlePublicResponse.ArticleCard>> cards = articlesByEvent(page.stream().map(NewsEvent::getId).toList());
+		List<Long> pageIds = page.stream().map(NewsEvent::getId).toList();
+		Map<Long, List<ArticlePublicResponse.ArticleCard>> cards = articlesByEvent(pageIds);
+		Map<Long, List<NewsEventDevelopment>> developments = developmentsByEvent(owners(pageIds));
+		Map<Long, Integer> mediaCounts = new LinkedHashMap<>();
+		List<Long> devIds = developments.values().stream().flatMap(List::stream).map(NewsEventDevelopment::getId).toList();
+		if (!devIds.isEmpty()) {
+			developmentMediaRepository.findByDevelopmentIdIn(devIds).forEach(m -> mediaCounts.merge(m.getDevelopmentId(), 1, Integer::sum));
+		}
 		return new ArticlePublicResponse.Timeline(
 			page.stream().map(e -> new ArticlePublicResponse.TimelineEvent(e.getId(), e.getName(), e.getOccurredOn(), e.getOccurredAt(),
-				cards.getOrDefault(e.getId(), List.of()))).toList(),
+				cards.getOrDefault(e.getId(), List.of()),
+				developments.getOrDefault(e.getId(), List.of()).stream()
+					.map(d -> new ArticlePublicResponse.DevelopmentCard(d.getId(), d.getOccurredOn(), d.getText(),
+						mediaCounts.getOrDefault(d.getId(), 0)))
+					.toList())).toList(),
 			next);
 	}
 
 	// ── 내부 ────────────────────────────────────────────────────
+
+	/**
+	 * 이슈의 관련 미디어 묶음. 사건마다 사건 보도(news_event_media)와 전개별 미디어(news_event_development_media)를,
+	 * 미디어마다 어느 사건·전개에 걸렸는지 역색인을 낸다. 관계는 DB 가 원본이라 위키 본문과 따로 놀지 않는다.
+	 */
+	@Transactional(readOnly = true)
+	public ArticlePublicResponse.IssueMedia issueMedia(Long issueId) {
+		IssueEntity issue = issueJpaRepository.findById(issueId)
+			.filter(ArticlePublicService::isOpenIssue)
+			.orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND_ISSUE));
+		List<Long> linked = issueNewsEventRepository.findByIssueId(issue.getId()).stream().map(IssueNewsEvent::getEventId).toList();
+		List<NewsEvent> events = new ArrayList<>(newsEventRepository.findAllById(linked).stream()
+			.filter(e -> e.getMergedInto() == null).toList());
+		events.sort(Comparator.comparing(NewsEvent::when, Comparator.nullsFirst(Comparator.<LocalDateTime>naturalOrder())).reversed()
+			.thenComparing(NewsEvent::getId, Comparator.reverseOrder()));
+		List<Long> eventIds = events.stream().map(NewsEvent::getId).toList();
+		Map<Long, Long> owner = owners(eventIds);
+
+		Map<Long, Set<Long>> eventMedia = new LinkedHashMap<>();
+		if (!owner.isEmpty()) {
+			for (NewsEventMedia m : newsEventMediaRepository.findByEventIdIn(owner.keySet())) {
+				eventMedia.computeIfAbsent(owner.get(m.getEventId()), k -> new LinkedHashSet<>()).add(m.getMediaId());
+			}
+		}
+		Map<Long, List<NewsEventDevelopment>> developments = developmentsByEvent(owner);
+		List<Long> devIds = developments.values().stream().flatMap(List::stream).map(NewsEventDevelopment::getId).toList();
+		Map<Long, List<Long>> devMedia = new LinkedHashMap<>();
+		if (!devIds.isEmpty()) {
+			for (NewsEventDevelopmentMedia m : developmentMediaRepository.findByDevelopmentIdIn(devIds)) {
+				devMedia.computeIfAbsent(m.getDevelopmentId(), k -> new ArrayList<>()).add(m.getMediaId());
+			}
+		}
+
+		Map<Long, Set<Long>> eventsByMedia = new LinkedHashMap<>();
+		Map<Long, Set<Long>> devsByMedia = new LinkedHashMap<>();
+		List<ArticlePublicResponse.EventMedia> eventItems = new ArrayList<>();
+		for (NewsEvent e : events) {
+			List<Long> mediaIds = eventMedia.getOrDefault(e.getId(), Set.of()).stream().sorted().toList();
+			mediaIds.forEach(id -> eventsByMedia.computeIfAbsent(id, k -> new LinkedHashSet<>()).add(e.getId()));
+			List<ArticlePublicResponse.DevelopmentMedia> devItems = new ArrayList<>();
+			for (NewsEventDevelopment d : developments.getOrDefault(e.getId(), List.of())) {
+				List<Long> ids = devMedia.getOrDefault(d.getId(), List.of()).stream().sorted().toList();
+				ids.forEach(id -> devsByMedia.computeIfAbsent(id, k -> new LinkedHashSet<>()).add(d.getId()));
+				devItems.add(new ArticlePublicResponse.DevelopmentMedia(d.getId(), d.getOccurredOn(), d.getText(), ids));
+			}
+			eventItems.add(new ArticlePublicResponse.EventMedia(e.getId(), e.getName(), e.getOccurredOn(), mediaIds, devItems));
+		}
+
+		Set<Long> allMedia = new LinkedHashSet<>(eventsByMedia.keySet());
+		allMedia.addAll(devsByMedia.keySet());
+		List<MediaEntity> media = new ArrayList<>(allMedia.isEmpty() ? List.of() : mediaJpaRepository.findAllById(allMedia));
+		media.sort(Comparator.comparing(MediaEntity::getCreatedAt, Comparator.nullsLast(Comparator.<LocalDateTime>reverseOrder()))
+			.thenComparing(MediaEntity::getId, Comparator.reverseOrder()));
+		List<ArticlePublicResponse.MediaItem> mediaItems = media.stream().map(m -> new ArticlePublicResponse.MediaItem(
+			m.getId(), m.getTitle(), m.getUrl(), m.getSrc(), m.getMedia(), m.getType(), m.getCreatedAt(),
+			eventsByMedia.getOrDefault(m.getId(), Set.of()).stream().sorted().toList(),
+			devsByMedia.getOrDefault(m.getId(), Set.of()).stream().sorted().toList())).toList();
+		return new ArticlePublicResponse.IssueMedia(issue.getId(), eventItems, mediaItems);
+	}
+
+	/** 사건 id → 소유 사건 id. 자기 자신 + 병합으로 흡수된 사건(한 단계)은 흡수한 사건으로. */
+	private Map<Long, Long> owners(List<Long> eventIds) {
+		Map<Long, Long> owner = new LinkedHashMap<>();
+		if (eventIds.isEmpty()) {
+			return owner;
+		}
+		eventIds.forEach(id -> owner.put(id, id));
+		newsEventRepository.findByMergedIntoIn(eventIds).forEach(e -> owner.put(e.getId(), e.getMergedInto()));
+		return owner;
+	}
+
+	/** 소유 사건별 전개, 날짜 오름차순(날짜 없는 것은 뒤) → 등록 순서. 흡수된 사건의 전개도 흡수한 사건 밑으로. */
+	private Map<Long, List<NewsEventDevelopment>> developmentsByEvent(Map<Long, Long> owner) {
+		Map<Long, List<NewsEventDevelopment>> result = new LinkedHashMap<>();
+		if (owner.isEmpty()) {
+			return result;
+		}
+		for (NewsEventDevelopment d : developmentRepository.findByEventIdIn(owner.keySet())) {
+			result.computeIfAbsent(owner.get(d.getEventId()), k -> new ArrayList<>()).add(d);
+		}
+		Comparator<NewsEventDevelopment> order = Comparator
+			.comparing(NewsEventDevelopment::getOccurredOn, Comparator.nullsLast(Comparator.<LocalDate>naturalOrder()))
+			.thenComparing(NewsEventDevelopment::getEventId)
+			.thenComparingInt(NewsEventDevelopment::getSortOrder)
+			.thenComparing(NewsEventDevelopment::getId);
+		result.values().forEach(list -> list.sort(order));
+		return result;
+	}
 
 	static boolean isPublic(ToronchulArticle a) {
 		return a.getStatus() == ArticleStatus.PUBLISHED && ToronchulArticle.TORONCHUL_EDITION.equals(a.getEdition());
@@ -194,11 +305,7 @@ public class ArticlePublicService {
 			return Map.of();
 		}
 		// 흡수된 사건에 붙은 아티클도 흡수한 사건 밑에 보인다
-		List<NewsEvent> absorbed = newsEventRepository.findAll().stream()
-			.filter(e -> e.getMergedInto() != null && eventIds.contains(e.getMergedInto())).toList();
-		Map<Long, Long> owner = new LinkedHashMap<>();
-		eventIds.forEach(id -> owner.put(id, id));
-		absorbed.forEach(e -> owner.put(e.getId(), e.getMergedInto()));
+		Map<Long, Long> owner = owners(eventIds);
 
 		List<ToronchulArticleEvent> links = eventLinkRepository.findByNewsEventIdIn(owner.keySet());
 		Map<Long, ToronchulArticle> articles = articleRepository.findAllById(

@@ -36,6 +36,8 @@ public class AdminChangeLog {
 		TOPIC_CREATE,
 		TOPIC_STATUS,
 		EVENT_LINK,
+		// 이미 있는 사건을 다른 이슈에 연결 (사건 공유). 롤백은 EVENT_UNLINK
+		EVENT_ATTACH,
 		EVENT_UNLINK,
 		EVENT_UPDATE,
 		EVENT_MERGE,

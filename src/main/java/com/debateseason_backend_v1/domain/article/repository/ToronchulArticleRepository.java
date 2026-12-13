@@ -25,4 +25,13 @@ public interface ToronchulArticleRepository extends JpaRepository<ToronchulArtic
 		""")
 	List<ToronchulArticle> findPublishedPage(@Param("edition") String edition, @Param("cursorAt") LocalDateTime cursorAt,
 		@Param("cursorId") long cursorId, Pageable pageable);
+
+	// 관리 목록: 상태·판으로 거르고 id 내림차순 커서 (적재 최신순). 검수 대기(REVIEW) 확인용.
+	@Query("""
+		SELECT a FROM ToronchulArticle a
+		WHERE a.status = :status AND a.edition = :edition AND (:cursorId IS NULL OR a.id < :cursorId)
+		ORDER BY a.id DESC
+		""")
+	List<ToronchulArticle> findAdminPage(@Param("status") com.debateseason_backend_v1.domain.article.entity.ArticleStatus status,
+		@Param("edition") String edition, @Param("cursorId") Long cursorId, Pageable pageable);
 }

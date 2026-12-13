@@ -158,7 +158,7 @@ public class ArticleAdminService {
 		article.setReviewedAt(LocalDateTime.now());
 		article.setReviewedBy(request.approver() != null ? request.approver() : decidedBy);
 		if (target == ArticleStatus.PUBLISHED && article.getDatePublished() == null) {
-			article.setDatePublished(LocalDateTime.now());
+			article.setDatePublished(request.datePublished() != null ? request.datePublished() : LocalDateTime.now());
 		}
 
 		changeLog.record(Action.ARTICLE_STATUS, ARTICLE, articleId, Map.of("status", current.name()),
@@ -314,6 +314,33 @@ public class ArticleAdminService {
 		return new ArticleAdminResponse.Summary(article.getId(), article.getArticleKey(), article.getEdition(),
 			article.getStatus(), article.getHeadline(), article.getDatePublished(), article.getUpdatedAt(),
 			links.get("events"), links.get("issues"), links.get("sources").size(), currentKeywords(article));
+	}
+
+	static final int ADMIN_LIST_DEFAULT_SIZE = 20;
+	static final int ADMIN_LIST_MAX_SIZE = 100;
+
+	/** 상태·판별 관리 목록, 적재 최신순(id 내림차순). cursor = 직전 페이지 마지막 articleId. */
+	@Transactional(readOnly = true)
+	public ArticleAdminResponse.ListPage list(ArticleStatus status, String edition, String cursor, Integer size) {
+		int limit = size == null || size <= 0 ? ADMIN_LIST_DEFAULT_SIZE : Math.min(size, ADMIN_LIST_MAX_SIZE);
+		Long cursorId = null;
+		if (cursor != null && !cursor.isBlank()) {
+			try {
+				cursorId = Long.parseLong(cursor.trim());
+			} catch (NumberFormatException e) {
+				throw new CustomException(ErrorCode.BAD_REQUEST, "cursor 형식이 잘못됐습니다.");
+			}
+		}
+		List<ToronchulArticle> rows = articleRepository.findAdminPage(status, edition, cursorId,
+			org.springframework.data.domain.PageRequest.of(0, limit + 1));
+		List<ToronchulArticle> page = rows.subList(0, Math.min(limit, rows.size()));
+		List<ArticleAdminResponse.ListItem> items = page.stream().map(a -> {
+			Map<String, List<Long>> links = linksOf(a.getId());
+			return new ArticleAdminResponse.ListItem(a.getId(), a.getArticleKey(), a.getEdition(), a.getStatus(), a.getHeadline(),
+				a.getCreatedAt(), a.getDatePublished(), links.get("events"), links.get("issues"));
+		}).toList();
+		String next = rows.size() > limit ? String.valueOf(page.get(page.size() - 1).getId()) : null;
+		return new ArticleAdminResponse.ListPage(items, next);
 	}
 
 	// ── 내부 ────────────────────────────────────────────────────

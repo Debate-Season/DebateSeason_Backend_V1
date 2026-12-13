@@ -115,6 +115,7 @@ public enum ErrorCode implements CodeInterface {
 	NOT_FOUND_ISSUE_WITH_CATEGORY(400, HttpStatus.NOT_FOUND, "해당 category의 이슈방을 찾을 수 없습니다."),
 	INVALID_ISSUE_STATUS_TRANSITION(409, HttpStatus.CONFLICT, "허용되지 않는 이슈 상태 변경입니다."),
 	ISSUE_LAUNCH_REQUIRED(409, HttpStatus.CONFLICT, "공개 전(DRAFT) 이슈는 상태 변경이 아니라 POST /api/v1/admin/issue/{id}/launch 로 공개합니다. 버리려면 ARCHIVED."),
+	EVENT_ALREADY_MERGED(409, HttpStatus.CONFLICT, "병합으로 흡수된 사건은 이슈에 연결할 수 없습니다. 흡수한 사건(merged_into)을 연결해 주세요."),
 	ISSUE_NOT_LAUNCHABLE(409, HttpStatus.CONFLICT, "공개할 수 없는 이슈입니다. 이슈가 DRAFT 이고, 사건이 1건 이상 연결돼 있고, 위키 리비전이 이 이슈의 것이어야 합니다."),
 
 	// 페이지네이션 오류

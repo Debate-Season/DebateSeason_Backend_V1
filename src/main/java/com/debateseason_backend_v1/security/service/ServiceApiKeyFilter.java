@@ -72,6 +72,8 @@ public class ServiceApiKeyFilter extends OncePerRequestFilter {
 		new Route(HttpMethod.POST, "/api/v1/admin/event/*/developments"),
 		new Route(HttpMethod.PATCH, "/api/v1/admin/development/*"),
 		new Route(HttpMethod.DELETE, "/api/v1/admin/development/*"),
+		new Route(HttpMethod.POST, "/api/v1/admin/room/*/relations"),
+		new Route(HttpMethod.DELETE, "/api/v1/admin/room-relation/*"),
 		// 공개 전(DRAFT) 이슈만 공개할 수 있다 — Discord ✅ 를 사람 승인으로 본다 (사용자 결정 2026-10-19)
 		new Route(HttpMethod.POST, "/api/v1/admin/issue/*/launch"),
 		new Route(HttpMethod.POST, "/api/v1/admin/change-log/*/revert"),

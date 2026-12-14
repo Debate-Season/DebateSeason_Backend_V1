@@ -25,6 +25,7 @@ import com.debateseason_backend_v1.common.response.ErrorResponse;
 import com.debateseason_backend_v1.security.CustomUserDetails;
 import com.debateseason_backend_v1.security.component.SecurityPathMatcher;
 import com.debateseason_backend_v1.security.partner.PartnerApiKeyFilter;
+import com.debateseason_backend_v1.security.service.ServicePrincipal;
 import com.debateseason_backend_v1.security.service.WebServerKeys;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -57,6 +58,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
 	private final WebServerKeys webServerKeys;
 	private final long webServerRateLimit;
 	private final long partnerRateLimit;
+	private final long serviceRateLimit;
 
 	private final ConcurrentHashMap<String, BucketEntry> buckets = new ConcurrentHashMap<>();
 	private final ScheduledExecutorService cleanupExecutor;
@@ -73,7 +75,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
 		long authenticatedRateLimit,
 		WebServerKeys webServerKeys,
 		long webServerRateLimit,
-		long partnerRateLimit
+		long partnerRateLimit,
+		long serviceRateLimit
 	) {
 		this.securityPathMatcher = securityPathMatcher;
 		this.objectMapper = objectMapper;
@@ -82,6 +85,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
 		this.webServerKeys = webServerKeys;
 		this.webServerRateLimit = webServerRateLimit;
 		this.partnerRateLimit = partnerRateLimit;
+		this.serviceRateLimit = serviceRateLimit;
 
 		this.cleanupExecutor = Executors.newSingleThreadScheduledExecutor(r -> {
 			Thread thread = new Thread(r, "rate-limit-cleanup");
@@ -124,6 +128,11 @@ public class RateLimitFilter extends OncePerRequestFilter {
 			// 고객사는 서버에서 부르므로 IP 가 몇 개뿐이다. 고객사 이름 단위 버킷 (계약 트래픽: 피크 ~50 rps).
 			bucketKey = "partner:" + partner;
 			rateLimit = partnerRateLimit;
+		} else if (authentication != null && authentication.getPrincipal() instanceof ServicePrincipal service) {
+			// 서비스 키(데이터 파이프라인)는 키 이름 단위 버킷. 전에는 사용자로 인식되지 않아 IP 익명 버킷(분당 100)을
+			// 탔고, 같은 IP 의 다른 호출과 한도를 나눠 썼다 (2026-12-15).
+			bucketKey = "service:" + service.name();
+			rateLimit = serviceRateLimit;
 		} else if (isAuthenticated(authentication)) {
 			CustomUserDetails userDetails = (CustomUserDetails) authentication.getPrincipal();
 			bucketKey = "user:" + userDetails.getUserId();

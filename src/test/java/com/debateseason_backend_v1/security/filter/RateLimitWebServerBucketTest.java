@@ -14,6 +14,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import com.debateseason_backend_v1.domain.user.domain.UserRole;
 import com.debateseason_backend_v1.security.CustomUserDetails;
 import com.debateseason_backend_v1.security.component.SecurityPathMatcher;
+import com.debateseason_backend_v1.security.service.ServicePrincipal;
 import com.debateseason_backend_v1.security.service.WebServerKeys;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -27,9 +28,9 @@ class RateLimitWebServerBucketTest {
 	private static final String KEY = "k".repeat(40);
 	private static final String VERCEL_IP = "76.76.21.21";
 
-	// 비로그인 2, 로그인 5, 웹 서버 4 — 경계를 짧게 본다
+	// 비로그인 2, 로그인 5, 웹 서버 4, 서비스 키 3 — 경계를 짧게 본다
 	private final RateLimitFilter filter = new RateLimitFilter(
-		new SecurityPathMatcher(), new ObjectMapper(), 2, 5, new WebServerKeys("web:" + KEY), 4, 6000);
+		new SecurityPathMatcher(), new ObjectMapper(), 2, 5, new WebServerKeys("web:" + KEY), 4, 6000, 3);
 
 	@AfterEach
 	void clear() {
@@ -110,5 +111,21 @@ class RateLimitWebServerBucketTest {
 		assertThat(line).isEqualTo("mismatch=1 [" + VERCEL_IP + "] web:web=2 [" + VERCEL_IP + "]");
 		assertThat(line).doesNotContain(KEY);
 		assertThat(filter.drainWebKeyUsage()).isNull();
+	}
+
+	@Test
+	@DisplayName("서비스 키 호출은 키 이름 단위 버킷을 쓰고, 같은 IP 의 비로그인 버킷을 깎지 않는다")
+	void serviceKeyBucket() throws Exception {
+		SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
+			new ServicePrincipal("ontology"), null,
+			java.util.List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_" + ServicePrincipal.ROLE))));
+		assertThat(call("POST", null)).isEqualTo(200);
+		assertThat(call("POST", null)).isEqualTo(200);
+		assertThat(call("POST", null)).isEqualTo(200);
+		assertThat(call("POST", null)).isEqualTo(429);
+
+		SecurityContextHolder.clearContext();
+		assertThat(call("GET", null)).isEqualTo(200);
+		assertThat(call("GET", null)).isEqualTo(200);
 	}
 }

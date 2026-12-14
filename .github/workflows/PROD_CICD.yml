@@ -36,13 +36,19 @@ jobs:
         with:
           java-version: '17'
           distribution: 'corretto'
-          cache: 'gradle'
+
+      # Gradle 캐시는 setup-gradle 이 잡별로 복원·저장한다 (main 에서만 저장, PR 은 읽기).
+      # 전에는 setup-java cache: 'gradle' 이 build 잡(-x test)의 캐시만 저장해 테스트 의존성이 빠졌고,
+      # test 잡이 매번 Maven Central 에서 새로 받다가 429 로 실패했다 (2026-11-29 #236 등).
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
       - name: Build with Gradle
-        run: ./gradlew clean build -x test --parallel
+        # testClasses 까지 컴파일해 테스트 의존성도 이 잡에서 받아 캐시에 담는다 (테스트 컴파일 오류도 여기서 먼저 잡힌다)
+        run: ./gradlew clean build testClasses -x test --parallel
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v7
@@ -66,7 +72,12 @@ jobs:
         with:
           java-version: '17'
           distribution: 'corretto'
-          cache: 'gradle'
+
+      # Gradle 캐시는 setup-gradle 이 잡별로 복원·저장한다 (main 에서만 저장, PR 은 읽기).
+      # 전에는 setup-java cache: 'gradle' 이 build 잡(-x test)의 캐시만 저장해 테스트 의존성이 빠졌고,
+      # test 잡이 매번 Maven Central 에서 새로 받다가 429 로 실패했다 (2026-11-29 #236 등).
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Download build artifact
         uses: actions/download-artifact@v8

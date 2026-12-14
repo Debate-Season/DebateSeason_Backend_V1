@@ -53,6 +53,9 @@ public class WebSecurityConfig {
 	@Value("${rate-limit.partner-requests-per-minute:6000}")
 	private long partnerRateLimit;
 
+	@Value("${rate-limit.service-requests-per-minute:600}")
+	private long serviceRateLimit;
+
 	public static final String[] PUBLIC_URLS = {
 		"/swagger-ui/**",
 		"/v3/api-docs/**",
@@ -92,7 +95,7 @@ public class WebSecurityConfig {
 		ServiceApiKeyFilter serviceKeyFilter = new ServiceApiKeyFilter(serviceApiKeys, securityPathMatcher, errorHandler);
 		RateLimitFilter rateLimitFilter = new RateLimitFilter(
 			securityPathMatcher, objectMapper, anonymousRateLimit, authenticatedRateLimit,
-			webServerKeys, webServerRateLimit, partnerRateLimit
+			webServerKeys, webServerRateLimit, partnerRateLimit, serviceRateLimit
 		);
 		PartnerApiKeyFilter partnerKeyFilter = new PartnerApiKeyFilter(partnerApiKeys, securityPathMatcher, errorHandler);
 

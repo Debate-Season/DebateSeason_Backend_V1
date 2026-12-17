@@ -5,6 +5,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.debateseason_backend_v1.common.exception.CustomException;
 import com.debateseason_backend_v1.common.exception.ErrorCode;
+import com.debateseason_backend_v1.domain.notification.application.service.FcmTokenServiceV1;
 import com.debateseason_backend_v1.domain.profile.infrastructure.ProfileJpaRepository;
 import com.debateseason_backend_v1.domain.repository.RefreshTokenRepository;
 import com.debateseason_backend_v1.domain.repository.entity.RefreshToken;
@@ -29,6 +30,7 @@ public class UserServiceV1 {
 	private final UserRepository userRepository;
 	private final ProfileJpaRepository profileRepository;
 	private final RefreshTokenRepository refreshTokenRepository;
+	private final FcmTokenServiceV1 fcmTokenService;
 
 
 	@Transactional
@@ -54,6 +56,8 @@ public class UserServiceV1 {
 
 		userRepository.save(user);
 		refreshTokenRepository.deleteAllByUserId(user.getId());
+		// 탈퇴한 계정의 기기로 푸시가 가지 않게 토큰도 지운다.
+		fcmTokenService.deleteAllForUser(user.getId());
 	}
 
 }

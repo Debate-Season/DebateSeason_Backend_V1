@@ -31,7 +31,8 @@ public class NotificationSettingsControllerV1 {
         return ApiResult.success("알림 설정 조회 성공", NotificationSettingResponse.from(entity));
     }
 
-    @Operation(summary = "사용자 알림 설정 갱신")
+    @Operation(summary = "사용자 알림 설정 갱신",
+            description = "chatNotificationEnabled·soundEnabled 는 필수, previewLevel(1|2)은 생략하면 그대로 둔다.")
     @PutMapping("/settings")
     public ApiResult<NotificationSettingResponse> updateSettings(
             @Valid @RequestBody NotificationSettingsUpdateRequest request,
@@ -41,11 +42,23 @@ public class NotificationSettingsControllerV1 {
                 user.getUserId(),
                 request.getChatNotificationEnabled(),
                 request.getSoundEnabled(),
-                request.getVibrationEnabled());
+                request.getPreviewLevel());
         return ApiResult.success("알림 설정이 갱신되었습니다.", NotificationSettingResponse.from(updated));
     }
 
-    @Operation(summary = "채팅방별 알림 설정 갱신")
+    @Operation(summary = "채팅방별 알림 설정 조회",
+            description = "chatRoomId 는 토론 주제(스레드) id. 설정한 적이 없으면 켜짐(true)이다.")
+    @GetMapping("/chatrooms/{chatRoomId}/settings")
+    public ApiResult<ChatRoomNotificationSettingResponse> getRoomSettings(
+            @PathVariable Long chatRoomId,
+            @AuthenticationPrincipal CustomUserDetails user
+    ) {
+        ChatRoomNotificationSettingEntity setting = preferenceService.getRoomSetting(user.getUserId(), chatRoomId);
+        return ApiResult.success("채팅방 알림 설정 조회 성공", ChatRoomNotificationSettingResponse.from(setting));
+    }
+
+    @Operation(summary = "채팅방별 알림 설정 갱신",
+            description = "chatRoomId 는 토론 주제(스레드) id. 푸시는 스레드 단위로 보낸다.")
     @PutMapping("/chatrooms/{chatRoomId}/settings")
     public ApiResult<ChatRoomNotificationSettingResponse> updateRoomSettings(
             @PathVariable Long chatRoomId,

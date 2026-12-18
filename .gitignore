@@ -58,3 +58,6 @@ out/
 /CLAUDE.md
 /docs/2026-04-05-mobile-tls-incident.md
 /docs/api-optional-authentication-architecture.md
+### Firebase 서비스 계정 키 (절대 커밋 금지)
+/secrets/
+*firebase*adminsdk*.json

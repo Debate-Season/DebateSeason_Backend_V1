@@ -24,6 +24,18 @@ management:
       show-details: never
       show-components: always
 
+# 채팅 푸시(FCM). 기본은 꺼짐. 서버 .env 에 FIREBASE_ENABLED=true 와 서비스 계정 키 경로를 넣어야 발송한다.
+firebase:
+  enabled: ${FIREBASE_ENABLED:false}
+  credentials-path: ${FIREBASE_CREDENTIALS_PATH:}
+
+notification:
+  chat:
+    # 같은 사람에게 같은 방 알림을 이 시간(초) 안에 한 번만 보낸다. 0 이면 메시지마다 보낸다.
+    throttle-seconds: ${CHAT_PUSH_THROTTLE_SECONDS:30}
+    # 설정을 바꾼 적 없는 사용자의 미리보기 단계. 1 = '새 채팅 메시지가 있습니다.', 2 = '닉네임: 메시지'
+    default-preview-level: ${CHAT_PUSH_DEFAULT_PREVIEW_LEVEL:1}
+
 # 채팅(stomp) 설정
 chat:
   message: # 메시지 수 제한

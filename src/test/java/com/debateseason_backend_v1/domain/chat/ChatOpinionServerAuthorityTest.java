@@ -10,6 +10,7 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
 import org.mockito.ArgumentCaptor;
 import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
 
@@ -58,7 +59,7 @@ class ChatOpinionServerAuthorityTest {
 	private final UserChatRoomRepository userChatRoomRepository = mock(UserChatRoomRepository.class);
 
 	private final ChatServiceV1 chatService = new ChatServiceV1(
-		chatRepository, chatRoomService, chatValidate, null, null, null,
+		chatRepository, chatRoomService, chatValidate, null, null, mock(ApplicationEventPublisher.class),
 		profileJpaRepository, userChatRoomRepository);
 
 	private final ChatRoom thread = ChatRoom.builder()

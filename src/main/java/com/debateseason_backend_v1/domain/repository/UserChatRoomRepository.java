@@ -17,6 +17,12 @@ public interface UserChatRoomRepository extends JpaRepository<UserChatRoom, Long
 
 	// v1.3.5: 방 id 로 멤버십 조회 (알림 수신자 해석 — 스레드=옛 방 단위)
 	List<UserChatRoom> findByChatRoom_Id(Long chatRoomId);
+
+	// 채팅 푸시 수신자: 이 방에서 opinions 중 하나로 투표한 사람. 회원 상태를 같이 보므로 user 를 함께 읽는다.
+	@Query("SELECT ucr FROM UserChatRoom ucr JOIN FETCH ucr.user WHERE ucr.chatRoom.id = :chatRoomId AND ucr.opinion IN :opinions")
+	List<UserChatRoom> findByChatRoom_IdAndOpinionIn(
+		@Param("chatRoomId") Long chatRoomId,
+		@Param("opinions") java.util.Collection<String> opinions);
 	UserChatRoom findByUserAndChatRoom(UserEntity user, ChatRoom chatRoom);
 	UserChatRoom findByUserIdAndChatRoomId(Long userId,Long chatroomId);
 

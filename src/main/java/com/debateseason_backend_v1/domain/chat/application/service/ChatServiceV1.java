@@ -17,7 +17,7 @@ import com.debateseason_backend_v1.domain.chat.presentation.dto.chat.response.Ch
 import com.debateseason_backend_v1.domain.chat.validation.ChatValidate;
 import com.debateseason_backend_v1.domain.chatroom.domain.ChatRoomType;
 import com.debateseason_backend_v1.domain.chatroom.service.ChatRoomServiceV1;
-import com.debateseason_backend_v1.domain.notification.application.service.NotificationServiceV1;
+import com.debateseason_backend_v1.domain.notification.application.event.ChatMessageSavedEvent;
 import com.debateseason_backend_v1.domain.repository.UserChatRoomRepository;
 import com.debateseason_backend_v1.domain.repository.entity.ChatRoom;
 import com.debateseason_backend_v1.domain.repository.entity.UserChatRoom;
@@ -27,6 +27,8 @@ import com.debateseason_backend_v1.domain.chat.domain.model.report.ReportStatus;
 import com.debateseason_backend_v1.domain.chat.domain.model.report.ReportTargetType;
 import com.debateseason_backend_v1.domain.profile.infrastructure.ProfileEntity;
 import com.debateseason_backend_v1.domain.profile.infrastructure.ProfileJpaRepository;
+import org.springframework.context.ApplicationEventPublisher;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
@@ -54,7 +56,8 @@ public class ChatServiceV1 {
 	private final ChatValidate chatValidate;
 	private final ChatReactionRepository chatReactionRepository;
 	private final ReportRepository reportRepository;
-    private final NotificationServiceV1 notificationService;
+	// 채팅 저장 후 푸시 알림(FCM)을 비동기로 보내기 위한 이벤트 발행. 수신자 결정·발송은 notification 도메인이 맡는다.
+	private final ApplicationEventPublisher eventPublisher;
 	private final ProfileJpaRepository profileJpaRepository;
 	private final UserChatRoomRepository userChatRoomRepository;
 
@@ -84,6 +87,12 @@ public class ChatServiceV1 {
 		// 메시지 저장 (chat_room_id = 컨테이너, thread_id = 스레드)
 		ChatEntity chat = ChatEntity.from(message, routed.container(), userId);
 		ChatEntity savedchat = chatRepository.save(chat);
+
+		// 푸시 알림: 대상 방은 주제(스레드) 단위다. thread_id 가 없으면 저장된 방 자체(레거시 방 또는 컨테이너 '전체').
+		Long pushRoomId = routed.threadId() != null ? routed.threadId() : routed.container().getId();
+		eventPublisher.publishEvent(new ChatMessageSavedEvent(
+			savedchat.getId(), pushRoomId, userId, profile.getNickname(), savedchat.getContent(),
+			savedchat.getTimeStamp()));
 
 		// 프로필 색상 조회
 		String profileColor = profile.getProfileImage();
